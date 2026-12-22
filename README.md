@@ -1,60 +1,62 @@
-# Volunteer Shift Hub — Lab 02
+# Volunteer Shift Hub
 
-A Spring Boot REST API for organizer profiles and volunteer shift listings. This submission implements the Lab 02 checkpoint. Publishing, volunteer accounts, sign-ups, capacity limits and notifications are planned for later labs.
+Volunteer Shift Hub is a Spring Boot REST API for managing organizer profiles and their volunteer shift listings. This version implements the Lab 02 checkpoint.
 
-## Requirements
+## Project features
 
-- Java 17 or newer
-- Maven 3.9 or newer
+- Create, list, retrieve, replace and partially update organizer profiles and shift listings.
+- Search profiles and listings by a complete tag, ignoring case.
+- Retrieve all listings belonging to an existing organizer.
+- Persist records in a relational H2 database using Spring Data JPA.
+- Validate request fields, reject duplicate contact emails and return 404 for missing records or owners.
 
-## Run locally
+Event publishing, volunteer sign-ups, capacity management and notifications belong to later checkpoints.
 
-From this folder, run:
+## Data model
 
-```text
-mvn test
-mvn spring-boot:run
-```
+An `OrganizerProfile` contains a generated ID, organization name, contact email, mission and causes. A `VolunteerShift` contains a generated ID, title, description, cause tags and a reference to its organizer.
 
-The API listens at http://localhost:8080. H2 stores data in `data/volunteers.mv.db`, so records survive restarts. The application creates the tables automatically. Stop the application before removing the data file to reset the local database.
+One organizer can own multiple shift listings. Each listing must reference an existing organizer. Tags are stored as collections and normalized to lowercase.
 
-## Structure
+## Application structure
 
 The base package is `edu.sst.volunteershifthub`.
 
-- `entity` — persisted organizer profiles and shift listings
-- `repository` — JPA database operations and tag queries
-- `service` — validation, mapping, owner lookup and updates
-- `controller` — HTTP endpoints
-- `dto` — separate create, replace, patch and response records
+| Package | Responsibility |
+|---|---|
+| `entity` | JPA entities and their relationship |
+| `repository` | Database access, email lookup, tag search and owner lookup |
+| `service` | Business rules, owner lookup and DTO mapping |
+| `controller` | REST routes and request validation |
+| `dto` | Separate create, replace, patch and response records |
 
-Each shift has one organizer. An organizer can own many shifts. Tags are stored as collections and normalized to lowercase. Tag searches match a complete tag without case sensitivity. An unknown owner returns 404.
+The repositories use Spring Data JPA. Tag searches use a bound JPQL parameter and return distinct records.
 
-## API
+## REST endpoints
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | /api/profiles | Create organizer |
-| GET | /api/profiles | List organizers |
-| GET | /api/profiles/{id} | Get organizer |
-| PUT | /api/profiles/{id} | Replace editable fields |
-| PATCH | /api/profiles/{id} | Update supplied fields |
-| GET | /api/profiles/search?tag=environment | Search organizers |
-| POST | /api/listings | Create shift |
-| GET | /api/listings | List shifts |
-| GET | /api/listings/{id} | Get shift |
-| PUT | /api/listings/{id} | Replace editable fields |
-| PATCH | /api/listings/{id} | Update supplied fields |
-| GET | /api/listings/search?tag=cleanup | Search shifts |
-| GET | /api/listings/by-owner/{ownerId} | List an organizer's shifts |
+| POST | `/api/profiles` | Create an organizer |
+| GET | `/api/profiles` | List organizers |
+| GET | `/api/profiles/{id}` | Retrieve an organizer |
+| PUT | `/api/profiles/{id}` | Replace organizer fields |
+| PATCH | `/api/profiles/{id}` | Update selected organizer fields |
+| GET | `/api/profiles/search?tag=environment` | Search organizers by tag |
+| POST | `/api/listings` | Create a shift listing |
+| GET | `/api/listings` | List shifts |
+| GET | `/api/listings/{id}` | Retrieve a shift |
+| PUT | `/api/listings/{id}` | Replace shift fields |
+| PATCH | `/api/listings/{id}` | Update selected shift fields |
+| GET | `/api/listings/search?tag=cleanup` | Search shifts by tag |
+| GET | `/api/listings/by-owner/{ownerId}` | Retrieve an organizer's shifts |
 
-POST returns 201. Successful reads and updates return 200. Invalid input returns 400, missing records return 404, and duplicate contact emails return 409. Searches without matches return an empty array.
+POST returns 201 on creation. Successful reads and updates return 200. Invalid input returns 400, missing records or owners return 404, and duplicate contact emails return 409. Searches with no matches return an empty array.
 
-## Demo with Postman
+PUT requires the full editable state. PATCH leaves omitted and null fields unchanged. An empty tag array clears the tags.
 
-Import `VolunteerShiftHub.postman_collection.json`. Run the requests in order on a fresh database. The collection saves returned IDs for subsequent requests.
+## Example requests
 
-Example organizer request body:
+Create an organizer with `POST /api/profiles`
 
 ```json
 {
@@ -65,7 +67,7 @@ Example organizer request body:
 }
 ```
 
-Example shift request body (replace 1 with the returned organizer ID):
+Create a shift with `POST /api/listings`. Replace `ownerId` with the ID returned by the organizer request.
 
 ```json
 {
@@ -76,29 +78,10 @@ Example shift request body (replace 1 with the returned organizer ID):
 }
 ```
 
-PUT requires the full editable state. PATCH changes only non-null supplied fields. An omitted field and an explicit null both leave the existing value unchanged. An empty tag array clears the tags.
+The included `VolunteerShiftHub.postman_collection.json` contains requests for both resources. Import it into Postman and set its `baseUrl` variable to the port used by the application.
 
-## Verification checklist
+## Completed checks
 
-1. Run `mvn test` for the integration test.
-2. Create a profile and a listing, then retrieve both.
-3. Search with mixed-case tags and check an absent tag.
-4. Patch one field and verify the other fields remain unchanged.
-5. Replace a record with PUT.
-6. Try a duplicate email, an invalid body and an unknown owner.
-7. Restart the application and retrieve the records again.
-
-## Submission
-
-Push this folder's contents to your GitHub repository. Include the repository URL and full commit hash in the Lab 02 submission form. Verify the instructor can access the repository.
-
-## Viva preparation
-
-- **Controller** receives HTTP requests and returns responses.
-- **Service** applies the application rules and maps DTOs.
-- **Repository** provides database access through Spring Data JPA.
-- **Entity** represents a persisted record.
-- **DTO** defines the request or response data exposed by the API.
-- **Many-to-one** means many shifts may reference one organizer.
-- **PUT** replaces the editable state. **PATCH** updates selected fields.
-- **JPQL** queries entities and their fields. The tag query uses a bound parameter and selects distinct records.
+- The automated integration test passed with no failures or errors. It covers creation, tag search, a partial update, owner lookup, duplicate email, missing records and invalid input.
+- A separate API run confirmed that a PUT update returned the updated listing.
+- The updated listing and its owner ID were retrieved after restarting the application with the same file-backed test database.
